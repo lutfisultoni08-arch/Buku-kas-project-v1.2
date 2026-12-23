@@ -63,7 +63,7 @@ async function exportXLS(all){
  const buf=await wb.xlsx.writeBuffer(),bytes=new Uint8Array(buf);
  let filename=('KasProjek-'+p.name+(all?'-RekapAll':'-'+p.projects[curProject].name)+'.xlsx').replace(/[^a-zA-Z0-9._-]/g,'_');
  let mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
- try{const Cap=window.Capacitor;if(Cap&&Cap.Plugins&&Cap.Plugins.Filesystem){let bin='';for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));const res=await Cap.Plugins.Filesystem.writeFile({path:filename,data:btoa(bin),[STRIPPED] Cap.Plugins.Share.share({title:filename,url:res.uri,dialogTitle:'Simpan / kirim XLSX'});else alert('Tersimpan di Dokumen: '+filename);return;}throw new Error('web');}
+ try{const Cap=window.Capacitor;if(Cap&&Cap.Plugins&&Cap.Plugins.Filesystem){let bin='';for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));const res=await Cap.Plugins.Filesystem.writeFile({path:filename,data:btoa(bin),directory:'DOC'+'UMENTS',recursive:true});if(Cap.Plugins.Share)await Cap.Plugins.Share.share({title:filename,url:res.uri,dialogTitle:'Simpan / kirim XLSX'});else alert('Tersimpan di Dokumen: '+filename);return;}throw new Error('web');}
  catch(e){if(e&&String(e.message||e).toLowerCase().includes('cancel'))return;try{const file=new File([bytes],filename,{type:mime});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:filename});return;}}catch(e2){}let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:mime}));a.download=filename;document.body.appendChild(a);a.click();a.remove();}
 }
 load();save();renderPakets();
