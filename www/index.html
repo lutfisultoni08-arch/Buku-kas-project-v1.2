@@ -1,0 +1,51 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KasProjek</title><style>body{font-family:system-ui;margin:0;background:#f4f6f8}header{background:#0b6e4f;color:#fff;padding:16px}main{padding:14px;max-width:800px;margin:auto}.card{background:#fff;border-radius:12px;padding:14px;margin:10px 0;box-shadow:0 1px 4px #0002}button{background:#0b6e4f;color:#fff;border:0;padding:10px 14px;border-radius:8px;margin:4px}button.alt{background:#555}button.red{background:#c0392b}input,select{width:100%;padding:10px;margin:5px 0;box-sizing:border-box}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:7px;text-align:left}.r{text-align:right}img{max-width:80px}</style></head>
+<body><header><h2>KasProjek</h2><div id="crumb"></div></header><main id="app"></main>
+<script>
+let db=JSON.parse(localStorage.getItem('kasprojek')||'{"paket":[]}');let curPaket=null,curProj=null,editId=null;
+const save=()=>localStorage.setItem('kasprojek',JSON.stringify(db));
+const rp=n=>'Rp '+Number(n||0).toLocaleString('id-ID');
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function totals(list){let m=0,k=0;list.forEach(t=>t.jenis=='Masuk'?m+=+t.jumlah:k+=+t.jumlah);return{m,k,s:m-k}}
+function allTrx(p){return p.projects.flatMap(pr=>pr.trx.map(t=>({...t,project:pr.nama})))}
+function render(){
+ let a=document.getElementById('app');
+ if(!curPaket){document.getElementById('crumb').textContent='Daftar Paket Pekerjaan';
+  a.innerHTML=`<div class="card"><input id="nama" placeholder="Nama Paket, misal Revitalisasi 2026"><button onclick="addPaket()">+ Tambah Paket</button></div>`+
+  db.paket.map((p,i)=>{let t=totals(allTrx(p));return `<div class="card"><b>${esc(p.nama)}</b><br>${p.projects.length} project<br>Masuk ${rp(t.m)} | Keluar ${rp(t.k)} | <b>Saldo ${rp(t.s)}</b><br><button onclick="openPaket(${i})">Buka</button><button class="red" onclick="delPaket(${i})">Hapus</button></div>`}).join('');return}
+ let p=db.paket[curPaket];
+ if(curProj===null){document.getElementById('crumb').textContent=p.nama;
+  let t=totals(allTrx(p));
+  a.innerHTML=`<button class="alt" onclick="curPaket=null;render()">← Paket</button>
+  <div class="card"><h3>Rekap All Project</h3>Masuk ${rp(t.m)} | Keluar ${rp(t.k)} | <b>Saldo ${rp(t.s)}</b>
+  <table><tr><th>Project</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Saldo</th></tr>
+  ${p.projects.map(pr=>{let x=totals(pr.trx);return `<tr><td>${esc(pr.nama)}</td><td class="r">${rp(x.m)}</td><td class="r">${rp(x.k)}</td><td class="r">${rp(x.s)}</td></tr>`}).join('')}</table>
+  <button onclick="exportXls(true)">Export XLS Rekap All</button></div>
+  <div class="card"><input id="nama" placeholder="Nama Project"><button onclick="addProj()">+ Tambah Project</button></div>`+
+  p.projects.map((pr,i)=>{let x=totals(pr.trx);return `<div class="card"><b>${esc(pr.nama)}</b><br>Saldo ${rp(x.s)}<br><button onclick="curProj=${i};render()">Buka Project</button><button class="red" onclick="delProj(${i})">Hapus</button></div>`}).join('');return}
+ let pr=p.projects[curProj];document.getElementById('crumb').textContent=p.nama+' / '+pr.nama;let t=totals(pr.trx);
+ a.innerHTML=`<button class="alt" onclick="curProj=null;render()">← Project & Rekap</button>
+ <div class="card">Masuk ${rp(t.m)} | Keluar ${rp(t.k)} | <b>Saldo ${rp(t.s)}</b><br><button onclick="exportXls(false)">Export XLS Project Ini</button></div>
+ <div class="card"><input type="date" id="tgl"><select id="jenis"><option>Masuk</option><option>Keluar</option></select>
+ <input id="ket" placeholder="Keterangan"><input id="jumlah" type="number" placeholder="Jumlah">
+ <label>Foto Nota <input type="file" id="foto" accept="image/*"></label>
+ <button onclick="saveTrx()">${editId?'Simpan Koreksi':'Tambah Transaksi'}</button></div>`+
+ pr.trx.slice().reverse().map(x=>`<div class="card">${x.tgl} • <b>${x.jenis}</b> ${rp(x.jumlah)}<br>${esc(x.ket)}<br>${x.foto?`<img src="${x.foto}">`:''}<br><button onclick="editTrx('${x.id}')">Edit</button><button class="red" onclick="delTrx('${x.id}')">Hapus</button></div>`).join('');
+ document.getElementById('tgl').value=new Date().toISOString().slice(0,10);
+}
+function addPaket(){let v=nama.value.trim();if(v){db.paket.push({nama:v,projects:[]});save();render()}}
+function delPaket(i){if(confirm('Hapus paket?')){db.paket.splice(i,1);save();render()}}
+function openPaket(i){curPaket=i;curProj=null;render()}
+function addProj(){let v=nama.value.trim();if(v){db.paket[curPaket].projects.push({nama:v,trx:[]});save();render()}}
+function delProj(i){if(confirm('Hapus project?')){db.paket[curPaket].projects.splice(i,1);save();render()}}
+async function saveTrx(){let foto='';let f=document.getElementById('foto').files[0];if(f)foto=await new Promise(r=>{let fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});
+ let pr=db.paket[curPaket].projects[curProj];let data={tgl:tgl.value,jenis:jenis.value,ket:ket.value,jumlah:+jumlah.value};
+ if(editId){let x=pr.trx.find(x=>x.id==editId);Object.assign(x,data);if(foto)x.foto=foto;editId=null}else pr.trx.push({id:Date.now()+'',...data,foto});
+ save();render()}
+function editTrx(id){let x=db.paket[curPaket].projects[curProj].trx.find(x=>x.id==id);editId=id;render();tgl.value=x.tgl;jenis.value=x.jenis;ket.value=x.ket;jumlah.value=x.jumlah;scrollTo(0,0)}
+function delTrx(id){if(confirm('Hapus transaksi?')){let pr=db.paket[curPaket].projects[curProj];pr.trx=pr.trx.filter(x=>x.id!=id);save();render()}}
+function exportXls(all){let p=db.paket[curPaket];let rows=all?allTrx(p):db.paket[curPaket].projects[curProj].trx.map(t=>({...t,project:db.paket[curPaket].projects[curProj].nama}));
+ let h='<table><tr><th>Tanggal</th><th>Project</th><th>Jenis</th><th>Keterangan</th><th>Jumlah</th></tr>'+rows.map(t=>`<tr><td>${t.tgl}</td><td>${esc(t.project)}</td><td>${t.jenis}</td><td>${esc(t.ket)}</td><td>${t.jumlah}</td></tr>`).join('')+'</table>';
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([h],{type:'application/vnd.ms-excel'}));a.download=(all?'Rekap-All-':'Kas-')+p.nama+'.xls';a.click()}
+render();
+</script></body></html>
